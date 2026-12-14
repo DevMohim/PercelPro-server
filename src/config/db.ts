@@ -1,32 +1,38 @@
-import { env } from "./env.js";
 import mongoose from "mongoose";
-import 'dotenv/config'
+import { env } from "./env.js";
 
+const DB_STATES: Record<number, string> = {
+  0: "disconnected",
+  1: "connected",
+  2: "connecting",
+  3: "disconnecting",
+  99: "uninitialized",
+};
 
-const uri = env.MONGODB_URI;
-
-if (!uri) {
-  throw new Error("MONGODB_URI is not defined in the environment variables.");
-}
-
-// export async function connectToMongoDB() {
-//   try {
-//     await mongoose.connect(uri);
-//     console.log("You successfully connected to MongoDB!");
-//   } catch (err) {
-//     console.error("MongoDB connection failed:", error);
-//     throw error;
-//   }
-// }
-// export default connectToMongoDB;
-
-const connectDB = async (): Promise<void> => {
+export const connectDB = async (): Promise<void> => {
   try {
-    await mongoose.connect(uri);
-    console.log("MongoDB connected successfully");
+    await mongoose.connect(env.MONGODB_URI, {
+      dbName: env.DB_NAME,
+      serverSelectionTimeoutMS: 10_000,
+    });
+    console.log(`MongoDB connected (database: ${mongoose.connection.name})`);
   } catch (error) {
     console.error("MongoDB connection failed:", error);
     throw error;
   }
 };
+
+export const disconnectDB = async (): Promise<void> => {
+  await mongoose.disconnect();
+  console.log("MongoDB disconnected");
+};
+
+export const getDatabaseStatus = (): { state: string; connected: boolean } => {
+  const readyState = mongoose.connection.readyState;
+  return {
+    state: DB_STATES[readyState] ?? "unknown",
+    connected: readyState === 1,
+  };
+};
+
 export default connectDB;
